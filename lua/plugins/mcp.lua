@@ -1,5 +1,6 @@
 return {
   "ravitemer/mcphub.nvim",
+  build = "bundled_build.lua",
   dependencies = {
     "nvim-lua/plenary.nvim",
   },
@@ -12,6 +13,7 @@ return {
   },
   config = function()
     require("mcphub").setup({
+      use_bundled_binary = true,
       port = 4000,
       config = vim.fn.expand("~/.mcpservers.json"),
       shutdown_delay = 0,

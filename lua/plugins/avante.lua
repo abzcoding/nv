@@ -96,6 +96,7 @@ return {
   {
     "yetone/avante.nvim",
     cmd = {
+      "Avante",
       "AvanteACPModels",
       "AvanteACPModes",
       "AvanteAsk",
@@ -110,14 +111,10 @@ return {
       "AvanteRefresh",
       "AvanteShowRepoMap",
       "AvanteStop",
-      "AvanteSwitchInputProvider",
       "AvanteSwitchProvider",
-      "AvanteSwitchSelectorProvider",
       "AvanteToggle",
     },
     version = false,
-    -- Last revision before mega.cmdparse became a required dependency.
-    commit = "34fefab79ac2bcf8430f40eca278f6ce55eea62a",
     enabled = is_online,
     opts = function()
       local opts = {
@@ -126,15 +123,14 @@ return {
           enabled = false,
         },
         disabled_tools = {
-          "list_files",
-          "search_files",
-          "read_file",
-          "create_file",
-          "rename_file",
-          "delete_file",
+          "ls",
+          "glob",
+          "grep",
+          "view",
+          "write_to_file",
+          "move_path",
+          "delete_path",
           "create_dir",
-          "rename_dir",
-          "delete_dir",
           "bash",
         },
         selector = {
@@ -148,15 +144,10 @@ return {
             model = "morph-v3-large",
           },
           copilot = {
-            endpoint = "https://api.githubcopilot.com",
+            -- Avante manages its own GitHub session via :Avante copilot login.
             model = "gpt-6.1-terra",
-            -- model = "gpt-5",
-            proxy = nil,
-            allow_insecure = false,
-            timeout = 60000,
             context_window = 128000,
             extra_request_body = {
-              temperature = 0,
               max_tokens = 128000,
             },
             disable_tools = true,
@@ -222,7 +213,6 @@ return {
         opts.providers.claude = {
           endpoint = os.getenv("LITELLM_ENDPOINT"),
           model = "openrouter-claude-opus-4.5",
-          timeout = 50000,
           context_window = 200000,
           extra_request_body = {
             temperature = 0.75,
@@ -232,7 +222,6 @@ return {
         opts.providers.openai = {
           endpoint = os.getenv("LITELLM_ENDPOINT"),
           model = "openrouter-openai-gpt-5-codex",
-          timeout = 60000,
           context_window = 128000,
           extra_request_body = {
             temperature = 0.75,
@@ -243,9 +232,7 @@ return {
         opts.providers.copilot.disable_tools = false
         opts.auto_suggestions_provider = "copilot"
         opts.memory_summary_provider = "copilot"
-        opts.web_search_engine = {
-          provider = "tavily",
-        }
+        table.insert(opts.disabled_tools, "web_search_keenable")
         --         opts.dual_boost = {
         --           enabled = true,
         --           first_provider = "claude",
@@ -306,16 +293,19 @@ return {
         --   },
         -- }
       end
-      if require("config.utils").is_mcp_present() then
+      local has_mcp = require("config.utils").is_mcp_present()
+      if has_mcp then
         opts.system_prompt = function()
           local hub = require("mcphub").get_hub_instance()
           return hub and hub:get_active_servers_prompt() or ""
         end
-        opts.custom_tools = function()
-          return {
-            require("mcphub.extensions.avante").mcp_tool(),
-          }
+      end
+      opts.custom_tools = function()
+        local tools = has_mcp and { require("mcphub.extensions.avante").mcp_tool() } or {}
+        if vim.env.USER == "abz" then
+          table.insert(tools, require("avante.llm_tools.web_search").web_search_tavily)
         end
+        return tools
       end
       return opts
     end,
@@ -324,6 +314,7 @@ return {
       "nvim-treesitter/nvim-treesitter",
       "nvim-lua/plenary.nvim",
       "MunifTanjim/nui.nvim",
+      { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } },
       "folke/snacks.nvim",
       "zbirenbaum/copilot.lua",
     },
